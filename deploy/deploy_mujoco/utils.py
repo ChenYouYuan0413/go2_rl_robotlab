@@ -1,5 +1,7 @@
 """Shared helpers for MuJoCo deployment scripts."""
 
+from __future__ import annotations
+
 from collections import deque
 from pathlib import Path
 from types import SimpleNamespace

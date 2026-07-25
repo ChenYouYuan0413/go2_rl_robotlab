@@ -128,3 +128,17 @@ class UnitreeActuatorCfg_Go2HV(UnitreeActuatorCfg):
     Y1 = 20.2
     Y2 = 23.4
 
+
+@configclass
+class UnitreeActuatorCfg_Go1(UnitreeActuatorCfg):
+    """Go1 actuator using the URDF effort limit.
+
+    Public Go1 torque-speed knee measurements are not provided with the asset,
+    so this configuration intentionally applies a constant 33.5 Nm limit
+    instead of borrowing the materially different Go2-HV motor curve.
+    """
+
+    X1 = 1.0e9
+    X2 = 1.0e9
+    Y1 = 33.5
+    Y2 = 33.5
