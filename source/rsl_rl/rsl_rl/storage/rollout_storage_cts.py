@@ -127,7 +127,25 @@ class RolloutStorageCTS:
             yield self.observations[i], self.actions[i], self.privileged_actions[i], self.dones[i]
 
     # For reinforcement learning with feedforward networks
-    def mini_batch_generator(self, num_mini_batches: int, num_epochs: int = 8) -> Generator:
+    def generate_mini_batch_indices(self) -> tuple[torch.Tensor, torch.Tensor]:
+        """Generate the teacher and student permutations shared by both update phases."""
+        if self.training_type != "rl":
+            raise ValueError("This function is only available for reinforcement learning training.")
+
+        teacher_samples_num = self.teacher_num_envs * self.num_transitions_per_env
+        student_samples_num = self.student_num_envs * self.num_transitions_per_env
+        teacher_indices = torch.randperm(teacher_samples_num, requires_grad=False, device=self.device)
+        student_indices = teacher_samples_num + torch.randperm(
+            student_samples_num, requires_grad=False, device=self.device
+        )
+        return teacher_indices, student_indices
+
+    def mini_batch_generator(
+        self,
+        num_mini_batches: int,
+        num_epochs: int = 8,
+        batch_indices: tuple[torch.Tensor, torch.Tensor] | None = None,
+    ) -> Generator:
         if self.training_type != "rl":
             raise ValueError("This function is only available for reinforcement learning training.")
         
@@ -136,8 +154,10 @@ class RolloutStorageCTS:
         student_samples_num = self.student_num_envs * self.num_transitions_per_env
         teacher_mini_batch_size = teacher_samples_num // num_mini_batches
         student_mini_batch_size = student_samples_num // num_mini_batches
-        teacher_indices = torch.randperm(teacher_samples_num, requires_grad=False, device=self.device)
-        student_indices = teacher_samples_num + torch.randperm(student_samples_num, requires_grad=False, device=self.device)
+        if batch_indices is None:
+            teacher_indices, student_indices = self.generate_mini_batch_indices()
+        else:
+            teacher_indices, student_indices = batch_indices
         
         # Core
         observations = self.observations.transpose(0, 1).flatten(0, 1)

@@ -233,9 +233,12 @@ class MoECTS:
         # RND loss
         mean_rnd_loss = 0 if self.rnd else None
 
-        # Get mini batch generator
-        generator = self.storage.mini_batch_generator(self.num_mini_batches, self.num_learning_epochs)
-        data = list(generator)
+        # Reuse the exact same shuffled samples for both update phases without
+        # materializing every epoch and mini-batch on the GPU at once.
+        batch_indices = self.storage.generate_mini_batch_indices()
+        generator = self.storage.mini_batch_generator(
+            self.num_mini_batches, self.num_learning_epochs, batch_indices=batch_indices
+        )
 
         # Iterate over batches
         teacher_samples = self.teacher_num_envs * self.storage.num_transitions_per_env // self.num_mini_batches
@@ -251,7 +254,7 @@ class MoECTS:
             old_sigma_batch,
             hidden_states_batch,
             masks_batch,
-        ) in data:
+        ) in generator:
             original_batch_size = obs_batch.batch_size[0]
 
             # Check if we should normalize advantages per mini batch
@@ -377,6 +380,9 @@ class MoECTS:
             if mean_rnd_loss is not None:
                 mean_rnd_loss += rnd_loss.item()
 
+        generator = self.storage.mini_batch_generator(
+            self.num_mini_batches, self.num_learning_epochs, batch_indices=batch_indices
+        )
         for (
             obs_batch,
             actions_batch,
@@ -388,7 +394,7 @@ class MoECTS:
             old_sigma_batch,
             hidden_states_batch,
             masks_batch,
-        ) in data:
+        ) in generator:
             # Student encoder loss
             obs_a_batch = self.policy.get_actor_obs(obs_batch)
             obs_a_batch = self.policy.actor_obs_normalizer(obs_a_batch)
